@@ -9,6 +9,7 @@
   --acc:#1F8F1D; --acc-soft:#EAF8E9; --brand:#39C937; --blue:#007BE0; --blue-ink:#0067BD; --blue-soft:#E9F3FC; --bar:#111111; --on-bar:#FFFFFF;
   --land:#FFFFFF; --land-line:#C3CAD0; --other:#EEF0F2; --sea:#E9F3FC; --water:#9CC8EE; --river:#4A97DA;
   --pop:#111111; --health:#D23B2F; --uni:#0067BD; --road:#9A7B55; --rail:#2B2F33; --energy:#E07B00; --gas:#0097A7; --oil:#DCCBA8;
+  --vmos:#E3241B; --smp:#0097A7; --sesa:#1E78D2; --alng:#B455C9;
   --c0:#F1FAF0; --c1:#C9EEC7; --c2:#8EDB8B; --c3:#39C937; --c4:#1F8F1D; --cneg:#F6D3C2;
   --warn:#B45309; --warn-soft:#FDF0DE; --iso:#FBE9A6; --iso-line:#9A7414; --edu:#4DA3F0;
   --t1:#1F8F1D; --t2:#8EDB8B; --t3:#F6E3A6; --t4:#F0A44B; --t5:#C8512A;
@@ -147,6 +148,8 @@ tr.focus td:first-child::before{content:"";display:inline-block;width:6px;height
 .lsw{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
 .pick{font:500 .8rem var(--body);padding:6px 10px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);cursor:pointer;align-self:flex-start}
 .legend span{display:block}
+.proyleg{display:flex;flex-direction:column;gap:3px}
+.proyleg span{display:inline-flex;align-items:center;gap:6px}
 .layers{display:none}
 [hidden]{display:none!important}
 .chartwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--rule)}
@@ -574,6 +577,7 @@ html.print .band{margin-left:0;margin-right:0}
 const D = JSON.parse(document.getElementById('data').textContent);
 const A = JSON.parse(document.getElementById('acc').textContent);
 const FONT='Figtree, system-ui, sans-serif', MONO='Figtree, system-ui, sans-serif';
+let RESERVADOS=[];  // cajas ya ocupadas en el mapa (píldoras de proyectos) que las etiquetas deben evitar
 const fmt = d3.format(',.0f'), loc = d3.formatLocale({decimal:',',thousands:'.',grouping:[3],currency:['$','']});
 const n0 = loc.format(',.0f'), n1 = loc.format(',.1f');
 const FOCO = new Set(['62042','62077','62007']);
@@ -585,14 +589,14 @@ const VMOS_LINE = lineaDe(TR.vmos), SMP_LINE = lineaDe(TR.smp);
 const FLNG_LINE = {type:'LineString', coordinates:[[TR.smp.puntos.at(-1).lon,TR.smp.puntos.at(-1).lat],[TR.flng[0].lon,TR.flng[0].lat]]};
 const vp = i => [TR.vmos.puntos[i].lon, TR.vmos.puntos[i].lat], sp = i => [TR.smp.puntos[i].lon, TR.smp.puntos[i].lat];
 const PROY = [
-  {n:'VMOS · Cabecera Allen', k:'oil', d:'Estación cabecera del oleoducto Vaca Muerta Oil Sur. Ubicación aproximada.', c:vp(0)},
-  {n:'VMOS · Bombeo Chelforó', k:'oil', d:'Estación de bombeo N.º 1, fin del tramo 1 (110 km desde Allen). Ubicación aproximada.', c:vp(1)},
-  {n:'VMOS · Terminal Punta Colorada', k:'oil', d:'Terminal terrestre y marina de exportación de crudo. La primera carga está prevista para enero de 2027 (YPF).', c:vp(4)},
-  {n:'SMP · Planta compresora Allen', k:'gas', d:'Planta compresora intermedia del gasoducto San Matías Pipeline, con turbocompresores a gas. Ubicación aproximada.', c:sp(2)},
-  {n:'SMP · Medición San Antonio Oeste', k:'gas', d:'Estación de medición del gasoducto, donde se entrega el gas al proyecto de GNL de SESA. Ubicación aproximada.', c:sp(6)},
-  {n:'SESA · Buques de GNL', k:'gas', d:'Southern Energy (PAE, YPF, Pampa, Harbour y Golar): buques de licuefacción Hilli Episeyo (desde 2027) y MK II en el Golfo San Matías. La estación de carga en tierra está al sur de Las Grutas. Ubicación de los buques aproximada (Global Energy Monitor).', c:[TR.flng[0].lon,TR.flng[0].lat]},
-  {n:'Argentina LNG · Zona prevista', k:'gas', d:'Proyecto de GNL de YPF con Eni y XRG, con unidades flotantes previstas en el Golfo San Matías. Ubicación aproximada (Global Energy Monitor).', c:[TR.flng[1].lon,TR.flng[1].lat]},
-  {n:'Calcatreu', k:'min', d:'Proyecto de oro y plata (Patagonia Gold), al sur de Ingeniero Jacobacci. Ubicación aproximada.', c:[-69.42,-41.77]},
+  {n:'VMOS · Cabecera Allen', k:'oil', col:'--vmos', d:'Estación cabecera del oleoducto Vaca Muerta Oil Sur. Ubicación aproximada.', c:vp(0)},
+  {n:'VMOS · Bombeo Chelforó', k:'oil', col:'--vmos', d:'Estación de bombeo N.º 1, fin del tramo 1 (110 km desde Allen). Ubicación aproximada.', c:vp(1)},
+  {n:'VMOS · Terminal Punta Colorada', k:'oil', col:'--vmos', fin:true, d:'Terminal terrestre y marina de exportación de crudo. La primera carga está prevista para enero de 2027 (YPF).', c:vp(4)},
+  {n:'SMP · Planta compresora Allen', k:'gas', col:'--smp', d:'Planta compresora intermedia del gasoducto San Matías Pipeline, con turbocompresores a gas. Ubicación aproximada.', c:sp(2)},
+  {n:'SMP · Medición San Antonio Oeste', k:'gas', col:'--smp', d:'Estación de medición del gasoducto, donde se entrega el gas al proyecto de GNL de SESA. Ubicación aproximada.', c:sp(6)},
+  {n:'SESA · Buques de GNL', k:'gas', col:'--sesa', pill:'SESA', buque:true, d:'Southern Energy (PAE, YPF, Pampa, Harbour y Golar): buques de licuefacción Hilli Episeyo (desde 2027) y MK II en el Golfo San Matías. La estación de carga en tierra está al sur de Las Grutas. Ubicación de los buques aproximada (Global Energy Monitor).', c:[TR.flng[0].lon,TR.flng[0].lat]},
+  {n:'Argentina LNG · Zona prevista', k:'gas', col:'--alng', pill:'Argentina LNG', buque:true, d:'Proyecto de GNL de YPF con Eni y XRG, con unidades flotantes previstas en el Golfo San Matías. Ubicación aproximada (Global Energy Monitor).', c:[TR.flng[1].lon,TR.flng[1].lat]},
+  {n:'Calcatreu', k:'min', col:'--muted', pill:'Calcatreu', d:'Proyecto de oro y plata (Patagonia Gold), al sur de Ingeniero Jacobacci. Ubicación aproximada.', c:[-69.42,-41.77]},
 ];
 
 const ESC = JSON.parse(document.getElementById('escuelas').textContent);
@@ -664,7 +668,7 @@ function draw(){
   const proj=d3.geoMercator().fitExtent([[10,10],[W-10,H-10]], bboxFeature(VIEWS[view]));
   const path=d3.geoPath(proj), P=d=>proj([d.lon,d.lat]);
   const z = view==='prov'?1:1.35;
-  svg.selectAll('*').remove();
+  svg.selectAll('*').remove(); RESERVADOS=[];
   const C = WIN.ind ? colorScale() : null;
 
   // tierra, departamentos (clic: perfil) y agua
@@ -697,20 +701,8 @@ function draw(){
     .attr('cx',d=>P(d)[0]).attr('cy',d=>P(d)[1]).attr('r',3.2).attr('fill',css('--surface')).attr('stroke',css('--rail')).attr('stroke-width',1.6)
     .on('mousemove',(ev,d)=>showTip(ev,`<b>Estación ${d.n}</b><br>${n1(d.km_cipolletti)} km por vía desde Cipolletti`)).on('mouseleave',hideTip);
 
-  // ventana: proyectos de petróleo y gas
-  if(WIN.proy){
-    const g=svg.append('g');
-    g.append('path').attr('d',path(VMOS_LINE)).attr('fill','none').attr('stroke',css('--energy')).attr('stroke-width',view==='prov'?2:3).attr('stroke-dasharray','2 4').attr('stroke-linecap','round')
-      .on('mousemove',ev=>showTip(ev,'<b>Oleoducto VMOS</b><br>Allen a Punta Colorada, 437 km, para exportar crudo. Traza aproximada.')).on('mouseleave',hideTip);
-    g.append('path').attr('d',path(SMP_LINE)).attr('fill','none').attr('stroke',css('--gas')).attr('stroke-width',view==='prov'?2:3).attr('stroke-dasharray','6 3').attr('stroke-linecap','round')
-      .on('mousemove',ev=>showTip(ev,'<b>Gasoducto San Matías Pipeline</b><br>De Tratayén (Neuquén) a San Antonio Oeste, 472,5 km, para los buques de GNL de SESA. Traza aproximada.')).on('mouseleave',hideTip);
-    g.append('path').attr('d',path(FLNG_LINE)).attr('fill','none').attr('stroke',css('--gas')).attr('stroke-width',1.5).attr('stroke-dasharray','1 3');
-    g.selectAll('path.pr').data(PROY).join('path').attr('class','pr')
-      .attr('d',d=>d3.symbol(d.k==='min'?d3.symbolDiamond:d3.symbolTriangle, 60*z*z)())
-      .attr('transform',d=>`translate(${proj(d.c)})`)
-      .attr('fill',d=>d.k==='gas'?css('--gas'):d.k==='min'?css('--muted'):css('--energy')).attr('stroke',css('--surface')).attr('stroke-width',1.2)
-      .on('mousemove',(ev,d)=>showTip(ev,`<b>${d.n}</b><br>${d.d}`)).on('mouseleave',hideTip);
-  }
+  // ventana: proyectos de petróleo y gas (estilo: línea llena con borde blanco, ductos paralelos y etiquetas tipo píldora)
+  if(WIN.proy) dibujarProyectos(proj, W, H, z);
   // ventana: crecimiento (círculos de área proporcional a la población, color según el crecimiento)
   const rs=d3.scaleSqrt().domain([0,140000]).range([0,view==='prov'?22:34]);
   if(WIN.crec){
@@ -764,16 +756,86 @@ function draw(){
   [...D.localidades].sort((a,b)=>b.p2022-a.p2022).filter(d=>d.p2022>=minLab && inView(d)).forEach(d=>{
     const p=P(d), r=radioCiudad(d.p2022)*z;
     items.push({x:p[0],y:p[1],r:r+2,t:short(d.nombre).replace('Contralmirante Cordero','Cordero'),size:d.p2022>=50000?(view==='prov'?11.5:13):(view==='prov'?10:11.5),tipo:'loc',big:d.p2022>=50000}); });
-  if(WIN.proy && view!=='prov') PROY.forEach(d=>{ const p=proj(d.c); items.push({x:p[0],y:p[1],r:8,t:d.n.replace(' · ',': '),k:d.k,size:10.5,tipo:'proy'}); });
+  if(WIN.proy && view!=='prov') PROY.filter(d=>!d.pill).forEach(d=>{ const p=proj(d.c); items.push({x:p[0],y:p[1],r:7,t:d.n.split(' · ').pop(),k:d.k,col:d.col,size:10,tipo:'proy'}); });
   if(view==='av') A.estaciones.forEach(e=>{ const p=P(e); items.push({x:p[0],y:p[1],r:4,t:'Est. '+e.n.replace('Ingeniero Luis A. ','').replace('General E. ','').replace('Padre A. ','').replace('General ',''),size:9,tipo:'est',cands:[[0,14,'middle'],[0,-8,'middle']]}); });
-  svg.append('g').style('pointer-events','none').selectAll('text').data(placeLabels(items,W,H)).join('text')
+  const etiquetas=placeLabels(items,W,H); RESERVADOS=[];
+  svg.append('g').style('pointer-events','none').selectAll('text').data(etiquetas).join('text')
     .attr('x',d=>d.lx).attr('y',d=>d.ly).attr('text-anchor',d=>d.anchor).text(d=>d.t)
     .attr('font-family',d=>d.tipo==='prov'||d.tipo==='sea'?MONO:FONT).attr('font-size',d=>d.size)
     .attr('font-weight',d=>d.tipo==='loc'?(d.big?700:600):d.tipo==='proy'?600:400)
     .attr('letter-spacing',d=>d.tipo==='prov'?1.5:0).attr('font-style',d=>d.tipo==='sea'?'italic':null)
-    .attr('fill',d=>d.tipo==='sea'?css('--river'):d.tipo==='est'?css('--rail'):d.tipo==='proy'?(d.k==='gas'?css('--gas'):d.k==='min'?css('--muted'):css('--energy')):d.tipo==='prov'?css('--muted'):css('--ink'))
+    .attr('fill',d=>d.tipo==='sea'?css('--river'):d.tipo==='est'?css('--rail'):d.tipo==='proy'?css(d.col||'--muted'):d.tipo==='prov'?css('--muted'):css('--ink'))
     .attr('paint-order','stroke').attr('stroke',d=>d.tipo==='prov'||d.tipo==='sea'?'none':css('--land')).attr('stroke-width',3.5).attr('stroke-linejoin','round');
   drawLegend(C);
+}
+// Proyectos de petróleo y gas: líneas llenas con borde blanco; el VMOS y el gasoducto, que comparten
+// la mayor parte de la traza, se dibujan en paralelo; etiquetas tipo píldora en un extremo de cada línea.
+const PIPE_LEG=[['--vmos','Oleoducto VMOS (crudo)','linea'],['--smp','Gasoducto San Matías Pipeline','linea'],['--sesa','Buques de GNL de SESA','punto'],['--alng','Argentina LNG (zona prevista)','punto'],['--muted','Calcatreu (oro y plata)','rombo']];
+function paralela(P, d){
+  return P.map((p,i)=>{ const a=P[Math.max(0,i-1)], b=P[Math.min(P.length-1,i+1)];
+    const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1; return [p[0]-dy/L*d, p[1]+dx/L*d]; });
+}
+function pildora(g, x, y, texto, color, lado, W, H){
+  const w=texto.length*6.4+18, h=19;
+  let x0, y0;
+  if(lado==='arriba'||lado==='abajo'){
+    x0=Math.max(4,Math.min(W-w-4,x-w/2)); y0= lado==='arriba' ? y-16-h : y+16;
+  } else {
+    x0 = lado==='izq' ? x-10-w : x+10;
+    if(x0<4) x0=x+10; if(x0+w>W-4) x0=x-10-w;
+    y0=y-h/2;
+  }
+  y0=Math.max(4,Math.min(H-h-4,y0));
+  const gg=g.append('g').style('pointer-events','none');
+  const ex = lado==='arriba'||lado==='abajo' ? x : (x0<x?x0+w:x0), ey = lado==='arriba' ? y0+h : lado==='abajo' ? y0 : y0+h/2;
+  gg.append('line').attr('x1',x).attr('y1',y).attr('x2',ex).attr('y2',ey).attr('stroke',color).attr('stroke-width',1.2);
+  RESERVADOS.push({x0:x0-2,y0:y0-2,x1:x0+w+2,y1:y0+h+2});
+  gg.append('rect').attr('x',x0).attr('y',y0).attr('width',w).attr('height',h).attr('rx',h/2).attr('fill',color).attr('stroke','#fff').attr('stroke-width',1.5);
+  gg.append('text').attr('x',x0+w/2).attr('y',y0+13.2).attr('text-anchor','middle').attr('font-family',FONT).attr('font-size',11).attr('font-weight',700).attr('fill','#fff').text(texto);
+}
+// punto a una fracción t del tramo visible de una línea (en coordenadas de pantalla)
+function puntoVisible(P, t, dentro){
+  const m=[]; for(let i=0;i<P.length-1;i++) for(let j=0;j<20;j++){ const f=j/20; m.push([P[i][0]+(P[i+1][0]-P[i][0])*f, P[i][1]+(P[i+1][1]-P[i][1])*f]); }
+  m.push(P.at(-1)); const v=m.filter(dentro); return v.length ? v[Math.min(v.length-1,Math.floor(t*v.length))] : null;
+}
+function dibujarProyectos(proj, W, H, z){
+  const g=svg.append('g'), lin=d3.line(), dentro=p=>p[0]>6&&p[0]<W-6&&p[1]>6&&p[1]<H-6;
+  const lw=view==='prov'?3:4.4, sep=view==='prov'?2.3:3.2;
+  const caminos=[
+    {n:'Oleoducto VMOS', corto:'VMOS', c:css('--vmos'), P:paralela(VMOS_LINE.coordinates.map(c=>proj(c)),-sep),
+     tip:'<b>Oleoducto Vaca Muerta Oil Sur (VMOS)</b><br>De Allen a la terminal de Punta Colorada, 437 km, para exportar crudo. Traza aproximada.'},
+    {n:'San Matías Pipeline', corto:'San Matías Pipeline', c:css('--smp'), P:paralela(SMP_LINE.coordinates.map(c=>proj(c)),sep),
+     tip:'<b>Gasoducto San Matías Pipeline</b><br>De Tratayén (Neuquén) a San Antonio Oeste, 472,5 km, para los buques de GNL de SESA. Comparte el 83% de la traza con el VMOS. Traza aproximada.'}];
+  // borde blanco de las dos líneas primero, así el blanco separa los ductos paralelos
+  caminos.forEach(k=>g.append('path').attr('d',lin(k.P)).attr('fill','none').attr('stroke','#fff').attr('stroke-width',lw+3.6).attr('stroke-linejoin','round').attr('stroke-linecap','round'));
+  caminos.forEach(k=>g.append('path').attr('d',lin(k.P)).attr('fill','none').attr('stroke',k.c).attr('stroke-width',lw).attr('stroke-linejoin','round').attr('stroke-linecap','round')
+    .on('mousemove',ev=>showTip(ev,k.tip)).on('mouseleave',hideTip));
+  // tramo submarino hasta los buques
+  const fl=FLNG_LINE.coordinates.map(c=>proj(c));
+  g.append('path').attr('d',lin(fl)).attr('fill','none').attr('stroke',css('--smp')).attr('stroke-width',view==='prov'?1.6:2.2).attr('stroke-dasharray','2 4').attr('stroke-linecap','round');
+  // extremos e instalaciones: círculos blancos con borde del color del proyecto
+  const nodos=[{c:VMOS_LINE.coordinates[0],col:'--vmos'},{c:VMOS_LINE.coordinates.at(-1),col:'--vmos',grande:true},
+               {c:SMP_LINE.coordinates[0],col:'--smp'},{c:SMP_LINE.coordinates.at(-1),col:'--smp'}];
+  PROY.filter(d=>!d.buque && d.k!=='min').forEach(d=>nodos.push({c:d.c,col:d.col,d}));
+  g.selectAll('circle.nodo').data(nodos).join('circle').attr('class','nodo')
+    .attr('cx',d=>proj(d.c)[0]).attr('cy',d=>proj(d.c)[1]).attr('r',d=>(d.grande?4.6:3.4)*z)
+    .attr('fill','#fff').attr('stroke',d=>css(d.col)).attr('stroke-width',2)
+    .on('mousemove',(ev,d)=>d.d&&showTip(ev,`<b>${d.d.n}</b><br>${d.d.d}`)).on('mouseleave',hideTip);
+  // buques de GNL y Calcatreu
+  PROY.filter(d=>d.buque||d.k==='min').forEach(d=>{ const p=proj(d.c);
+    (d.k==='min' ? g.append('path').attr('d',d3.symbol(d3.symbolDiamond,70*z*z)()).attr('transform',`translate(${p})`)
+                 : g.append('circle').attr('cx',p[0]).attr('cy',p[1]).attr('r',5.2*z))
+      .attr('fill',css(d.col)).attr('stroke','#fff').attr('stroke-width',1.6)
+      .on('mousemove',ev=>showTip(ev,`<b>${d.n}</b><br>${d.d}`)).on('mouseleave',hideTip); });
+  // píldoras: en la provincia, en el extremo libre de cada ducto; en las vistas ampliadas, sobre el tramo visible
+  caminos.forEach((k,i)=>{
+    if(view==='prov'){ const [p,lado] = i===0 ? [k.P.at(-1),'der'] : [k.P[0],'izq']; if(dentro(p)) pildora(g,p[0],p[1],k.corto,k.c,lado,W,H); return; }
+    const cfg = view==='gsm' ? [[0.45,'der'],[0.2,'arriba']][i] : [[0.72,'abajo'],[0.42,'arriba']][i];
+    const p=puntoVisible(k.P, cfg[0], q=>q[0]>60&&q[0]<W-60&&q[1]>40&&q[1]<H-40);
+    if(p) pildora(g,p[0],p[1],k.corto,k.c,cfg[1],W,H); });
+  const bq=PROY.filter(d=>d.pill);
+  bq.forEach((d,i)=>{ const p=proj(d.c); if(!dentro(p)) return;
+    pildora(g, p[0], p[1]+(d.buque? (i===0?-11:11) : 0), d.pill, css(d.col), d.k==='min'?'izq':'der', W, H); });
 }
 function crecPct(d){ return d.p2010 ? 100*(d.p2022/d.p2010-1) : null; }
 function crecTxt(d){ const v=crecPct(d); return v==null ? 'sin dato 2010' : (v>0?'+':'')+n1(v)+'% entre 2010 y 2022'; }
@@ -805,7 +867,7 @@ function drawLegend(C){
   if(WIN.crec) h+=`<div class="legend"><span>Crecimiento de cada localidad 2010-2022 (círculo: población 2022)</span><div class="ramp">${[css('--cneg'),css('--c1'),css('--c2'),css('--c3'),css('--c4')].map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ramp-l"><span>&lt;0%</span><span>0-15</span><span>15-30</span><span>30-60</span><span>&gt;60%</span></div></div>`;
   if(WIN.iso) h+=`<div class="legend"><span><i class="lsw" style="background:${css('--iso')};border:1px solid ${css('--iso-line')}"></i>A 30 min o menos de un hospital cabecera (tráfico habitual)</span><span><i class="lsw" style="border:1.5px dashed ${css('--iso-line')}"></i>Lo mismo en hora pico</span></div>`;
   if(WIN.esc) h+=`<div class="legend"><span><i class="lsw" style="background:${css('--edu')};border-radius:50%"></i>Escuela (todos los niveles)</span></div>`;
-  if(WIN.proy) h+=`<div class="legend"><span><i class="lsw" style="background:${css('--energy')}"></i>Petróleo · <i class="lsw" style="background:${css('--gas')}"></i>Gas · ◆ Minería. Ubicaciones y trazas aproximadas</span></div>`;
+  if(WIN.proy) h+=`<div class="legend proyleg">${PIPE_LEG.map(([c,t,tipo])=>`<span>${tipo==='punto'?`<svg width="14" height="14" viewBox="-7 -7 14 14"><circle r="5" fill="${css(c)}" stroke="#fff" stroke-width="1.5"/></svg>`:tipo==='rombo'?`<svg width="14" height="14" viewBox="-7 -7 14 14"><path d="${d3.symbol(d3.symbolDiamond,60)()}" fill="${css(c)}"/></svg>`:`<svg width="26" height="10"><line x1="3" x2="23" y1="5" y2="5" stroke="#fff" stroke-width="7" stroke-linecap="round"/><line x1="3" x2="23" y1="5" y2="5" stroke="${css(c)}" stroke-width="3.5" stroke-linecap="round"/></svg>`}${t}</span>`).join('')}<span class="note">Trazas y ubicaciones aproximadas: unen puntos de paso documentados, no son los planos oficiales.</span></div>`;
   winLegend=h;
   const L=document.getElementById('legendslot'); if(L) L.innerHTML=winLegend;
 }
@@ -963,7 +1025,7 @@ const hideCL=()=>{tipCL.style.opacity=0;};
 
 // coloca etiquetas sin superponerlas: prueba posiciones alrededor del punto y descarta las que chocan
 function placeLabels(items,W,H,xmin=2){
-  const boxes=[], out=[];
+  const boxes=RESERVADOS.slice(), out=[];
   items.forEach(it=>{
     const w=it.t.length*(it.tipo==='prov'?it.size*0.62+1.5:it.size*0.56)+4, h=it.size+3, r=it.r||0;
     const cands=it.cands||[[r+4,it.size*0.35,'start'],[-r-4,it.size*0.35,'end'],[0,-r-5,'middle'],[0,r+it.size+2,'middle']];
